@@ -59,6 +59,14 @@ docker build -t churn-api .
 docker run --rm -p 8000:8000 churn-api
 ```
 
+## Deploy to AWS
+
+1. In the AWS console (region ap-south-1), open CloudFormation and create a stack from `infra/aws.yml`.
+2. In GitHub, add the stack outputs as repository variables: `AWS_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`.
+3. Push to `main`. GitHub Actions tests, builds and deploys.
+
+Delete the stack when you finish, to stop charges.
+
 ## Stages
 - [x] Get data, train, track with MLflow
 - [x] Data validation and versioning

@@ -7,7 +7,12 @@ on:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets the job sign in to AWS without stored keys
     steps:
+      - name: Show AWS sign-in subject
+        run: echo "repo:${{ github.repository_owner }}@${{ github.repository_owner_id }}/${{ github.event.repository.name }}@${{ github.repository_id }}:ref:refs/heads/main"
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
@@ -19,3 +24,19 @@ jobs:
       - run: python -m pytest
       - run: python src/export_model.py
       - run: docker build -t churn-api .
+
+      # Deploy steps run only on main, after the AWS variables are set
+      - uses: aws-actions/configure-aws-credentials@v5
+        if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+        if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+      - name: Push image and restart the server
+        if: github.ref == 'refs/heads/main' && vars.AWS_ROLE_ARN != ''
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+        run: bash infra/deploy.sh
