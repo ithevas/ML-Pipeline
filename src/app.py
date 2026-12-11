@@ -1,4 +1,5 @@
 """Serve churn predictions from the model in the MLflow registry."""
+import os
 from typing import Literal
 
 import mlflow
@@ -7,7 +8,8 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 mlflow.set_tracking_uri("sqlite:///mlflow.db")
-model = mlflow.sklearn.load_model("models:/churn-model/latest")
+# Docker sets MODEL_URI to the exported model/ folder
+model = mlflow.sklearn.load_model(os.getenv("MODEL_URI", "models:/churn-model/latest"))
 
 YesNo = Literal["Yes", "No"]
 Internet = Literal["Yes", "No", "No internet service"]

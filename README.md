@@ -48,10 +48,21 @@ Train at least once first, then run from the project folder (Git Bash):
 
 Open http://localhost:8000/docs to try `/predict`.
 
+## Tests and Docker
+
+Train once first. Start Docker Desktop before the Docker commands.
+
+```bash
+.venv/Scripts/python -m pytest
+.venv/Scripts/python src/export_model.py
+docker build -t churn-api .
+docker run --rm -p 8000:8000 churn-api
+```
+
 ## Stages
 - [x] Get data, train, track with MLflow
 - [x] Data validation and versioning
 - [x] FastAPI service
-- [ ] Docker image and tests
+- [x] Docker image and tests
 - [ ] CI/CD and deploy to AWS
 - [ ] Monitoring

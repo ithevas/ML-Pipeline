@@ -5,3 +5,5 @@ pandera[pandas]
 dvc
 fastapi
 uvicorn
+pytest
+httpx
