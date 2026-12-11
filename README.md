@@ -1,94 +1,109 @@
-# Churn prediction pipeline
+# Customer Churn Prediction: End-to-End ML Pipeline
 
-Run these from the project folder in Anaconda PowerShell Prompt.
+[![CI](https://github.com/ithevas/ML-Pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/ithevas/ML-Pipeline/actions/workflows/ci.yml)
 
-```powershell
-conda create -n mlops python=3.11 -y   # skip if you already made it
-conda activate mlops
-pip install -r requirements.txt
-python src/get_data.py
-python src/train.py
-mlflow ui --backend-store-uri sqlite:///mlflow.db
+Predicts whether a telecom customer will leave, using the public IBM Telco churn dataset. The focus is the pipeline around the model: validation, tracking, testing, deployment and monitoring.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Telco CSV] --> B[Pandera validation]
+    B --> C[scikit-learn training]
+    C --> D[MLflow tracking and registry]
+    D --> E[FastAPI in Docker]
+    E --> F[ECR and EC2 on AWS]
+    F --> G[Prediction log]
+    G --> H[Evidently drift report]
 ```
 
-OR
+On every push to `main`, GitHub Actions trains the model, runs the tests, builds the image, pushes it to ECR and restarts the container on EC2.
+
+## Tools and why
+
+| Area | Tool | Why |
+|---|---|---|
+| Data validation | Pandera | Stops training early on bad data |
+| Data versioning | DVC | Tracks the dataset version without storing the CSV in Git |
+| Experiment tracking | MLflow | Compares runs and keeps a model registry |
+| Serving | FastAPI | Input validation and interactive docs |
+| Packaging | Docker | The API runs the same way locally and on AWS |
+| CI/CD | GitHub Actions | Signs in to AWS with OIDC, so no stored access keys |
+| Infrastructure | CloudFormation | Creates and deletes the AWS resources as one stack |
+| Monitoring | Evidently | Compares incoming requests with the training data |
+
+## Results
+
+Logistic regression on a 20% hold-out set:
+
+| Metric | Default | `class_weight="balanced"` (current) |
+|---|---|---|
+| ROC AUC | 0.84 | 0.84 |
+| F1 | 0.60 | 0.61 |
+| Accuracy | 0.81 | 0.74 |
+
+Balancing the classes catches more churners at the cost of more false alarms.
+
+## Run locally
+
+Needs Python 3.11, and Docker Desktop for the container. Commands are for PowerShell.
 
 ```powershell
-cd "D:\MLOps\ML Pipeline"
 py -3.11 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python src/get_data.py
 .venv\Scripts\python src/train.py
-.venv\Scripts\mlflow ui --backend-store-uri sqlite:///mlflow.db 
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app:app --app-dir src
 ```
 
-Then open http://localhost:5000 to see the run and the registered model.
+API docs: http://localhost:8000/docs
 
-## Data validation and versioning
+MLflow UI: `.venv\Scripts\mlflow ui --backend-store-uri sqlite:///mlflow.db`
 
-`train.py` checks the data first. To run only the check: `.venv\Scripts\python src/validate.py`
-
-One-time setup for versioning (needs Git):
+### Docker
 
 ```powershell
-git init
-.venv\Scripts\dvc init
-.venv\Scripts\dvc add data/churn.csv
-git add .
-git commit -m "Track data with DVC"
-```
-
-## Run the API
-
-Train at least once first, then run from the project folder (Git Bash):
-
-```bash
-.venv/Scripts/python -m uvicorn app:app --app-dir src --reload
-```
-
-Open http://localhost:8000/docs to try `/predict`.
-
-## Tests and Docker
-
-Train once first. Start Docker Desktop before the Docker commands.
-
-```bash
-.venv/Scripts/python -m pytest
-.venv/Scripts/python src/export_model.py
+.venv\Scripts\python src/export_model.py
 docker build -t churn-api .
 docker run --rm -p 8000:8000 churn-api
 ```
 
-## Deploy to AWS
+## Data versioning
 
-1. In the AWS console (region ap-south-1), open CloudFormation and create a stack from `infra/aws.yml`.
-2. In GitHub, add the stack outputs as repository variables: `AWS_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`.
-3. Push to `main`. GitHub Actions tests, builds and deploys.
-
-Delete the stack when you finish, to stop charges.
+The dataset is tracked in `data/churn.csv.dvc`. No DVC remote is set up, so a fresh clone downloads the CSV with `src/get_data.py`.
 
 ## Drift monitoring
 
-The API logs every prediction. Evidently needs pandas 2, so it has its own environment. Set it up once:
+Evidently runs in its own environment because the version used here does not import with pandas 3.
 
 ```powershell
 py -3.11 -m venv .venv-monitor
 .venv-monitor\Scripts\python -m pip install -r requirements-monitoring.txt
 ```
 
-Then, with the API running locally:
+With the API running:
 
 ```powershell
 .venv\Scripts\python src/simulate.py --drift
 .venv-monitor\Scripts\python src/monitor.py
+start reports\drift.html
 ```
 
-Open `reports/drift.html`. For the AWS server, add `--url http://YOUR-IP:8000` to both commands.
+For a deployed server, add `--url http://SERVER-IP:8000` to both Python commands.
 
-## Stages
-- [x] Get data, train, track with MLflow
-- [x] Data validation and versioning
-- [x] FastAPI service
-- [x] Docker image and tests
-- [ ] CI/CD and deploy to AWS
-- [x] Monitoring (data drift)
+## Deploy to AWS
+
+1. Push to GitHub and copy the output of the **Show AWS sign-in subject** step.
+2. In CloudFormation (ap-south-1), create a stack with new resources from `infra/aws.yml`.
+3. Add the stack outputs as GitHub Actions variables: `AWS_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`.
+4. Re-run the workflow.
+
+The security group allows port 8000 from one IP address only, because the API has no authentication. Delete the stack when finished to stop charges.
+
+## Limitations and next steps
+
+- Drift checks are run by hand and send no alerts.
+- The model is retrained in CI; there is no approval gate on its metrics.
+- Add Prometheus and Grafana for traffic and latency.
+- Add authentication and HTTPS before any public use.
