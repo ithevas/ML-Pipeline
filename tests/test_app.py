@@ -4,10 +4,22 @@ import pytest
 from fastapi.testclient import TestClient
 from pandera.errors import SchemaErrors
 
+import app as api
 from app import app
 from validate import load_data
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def temporary_log(tmp_path, monkeypatch):
+    # keep test requests out of the real prediction log
+    monkeypatch.setattr(api, "LOG_PATH", tmp_path / "predictions.jsonl")
+
+
+def test_predictions_are_logged():
+    client.post("/predict", json={})
+    assert len(client.get("/predictions").json()) == 1
 
 
 def test_health():

@@ -1,0 +1,4 @@
+# Separate environment: Evidently does not import with pandas 3
+evidently==0.7.23
+pandas<3
+pandera[pandas]

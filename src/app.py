@@ -1,5 +1,7 @@
 """Serve churn predictions from the model in the MLflow registry."""
+import json
 import os
+from pathlib import Path
 from typing import Literal
 
 import mlflow
@@ -42,6 +44,8 @@ class Customer(BaseModel):
     TotalCharges: float = Field(151.65, ge=0)
 
 
+LOG_PATH = Path("logs/predictions.jsonl")
+
 app = FastAPI(title="Churn API")
 
 
@@ -54,4 +58,16 @@ def health():
 def predict(customer: Customer):
     row = pd.DataFrame([customer.model_dump()])
     probability = float(model.predict_proba(row)[0, 1])
-    return {"churn_probability": round(probability, 3), "will_churn": probability >= 0.5}
+    result = {"churn_probability": round(probability, 3), "will_churn": probability >= 0.5}
+    LOG_PATH.parent.mkdir(exist_ok=True)
+    with LOG_PATH.open("a") as log:
+        log.write(json.dumps(customer.model_dump() | result) + "\n")
+    return result
+
+
+@app.get("/predictions")
+def predictions(limit: int = 1000):
+    """The most recent logged requests, used by src/monitor.py."""
+    if not LOG_PATH.exists() or limit < 1:
+        return []
+    return [json.loads(line) for line in LOG_PATH.read_text().splitlines()[-limit:]]

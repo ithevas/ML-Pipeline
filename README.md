@@ -67,10 +67,28 @@ docker run --rm -p 8000:8000 churn-api
 
 Delete the stack when you finish, to stop charges.
 
+## Drift monitoring
+
+The API logs every prediction. Evidently needs pandas 2, so it has its own environment. Set it up once:
+
+```powershell
+py -3.11 -m venv .venv-monitor
+.venv-monitor\Scripts\python -m pip install -r requirements-monitoring.txt
+```
+
+Then, with the API running locally:
+
+```powershell
+.venv\Scripts\python src/simulate.py --drift
+.venv-monitor\Scripts\python src/monitor.py
+```
+
+Open `reports/drift.html`. For the AWS server, add `--url http://YOUR-IP:8000` to both commands.
+
 ## Stages
 - [x] Get data, train, track with MLflow
 - [x] Data validation and versioning
 - [x] FastAPI service
 - [x] Docker image and tests
 - [ ] CI/CD and deploy to AWS
-- [ ] Monitoring
+- [x] Monitoring (data drift)

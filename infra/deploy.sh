@@ -11,7 +11,7 @@ PARAMS=$(jq -n --arg image "$IMAGE" --arg registry "$REGISTRY" --arg region "$AW
   "aws ecr get-login-password --region \($region) | docker login --username AWS --password-stdin \($registry)",
   "docker pull \($image)",
   "docker rm -f churn-api || true",
-  "docker run -d --name churn-api --restart unless-stopped -p 8000:8000 \($image)",
+  "docker run -d --name churn-api --restart unless-stopped -p 8000:8000 -v /var/lib/churn-logs:/app/logs \($image)",
   "docker image prune -af",
   "for i in $(seq 30); do curl -sf localhost:8000/health && exit 0; sleep 3; done",
   "docker logs churn-api; exit 1"
