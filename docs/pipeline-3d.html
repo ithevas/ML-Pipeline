@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churn ML Pipeline in 3D</title>
+<meta name="claude:search" content="An interactive 3D roadmap of a customer churn machine learning pipeline, from data to deployment and monitoring. Click a stage or play the tour to see what was done, why, which files hold it and what went wrong along the way. Also an MLOps architecture map.">
+<style>
+:root{--bg:#0c1222;--card:#141c31;--ink:#e8ecf6;--mut:#9aa6c3;--line:#2a3555;--data:#2dd4bf;--model:#a78bfa;--ship:#fbbf24;--ops:#fb7185}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,Segoe UI,sans-serif}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:1fr 370px;grid-template-rows:auto 1fr auto;height:100%}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;padding:12px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0}
+.key{display:flex;gap:14px;color:var(--mut);font-size:12px;flex-wrap:wrap}
+.key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+#stage{position:relative;min-height:0;min-width:0;touch-action:none;cursor:grab}
+#stage canvas{display:block;position:absolute;inset:0}
+.tag{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);background:#0c1222d9;color:var(--ink)}
+.tag.on{background:var(--ink);color:var(--bg);font-weight:600;z-index:2}
+#panel{border-left:1px solid var(--line);background:var(--card);padding:18px;overflow-y:auto;min-height:0}
+#panel h2{margin:2px 0 12px;font-size:21px;line-height:1.25}
+#panel h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:16px 0 4px}
+#panel p{margin:0}
+#phase{font-size:12px;font-weight:600}
+code{font:12px ui-monospace,Consolas,monospace;background:var(--bg);padding:2px 6px;border-radius:5px;display:inline-block;margin:0 4px 4px 0}
+nav{grid-column:1/-1;display:flex;gap:6px;padding:10px 14px;border-top:1px solid var(--line);overflow-x:auto}
+nav button{flex:none}
+#dots{display:flex;gap:4px;flex:none}
+#dots button{width:34px;padding:7px 0}
+#dots button[aria-current=true]{background:var(--ink);color:var(--bg)}
+@media (max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto 45% 1fr auto}header,nav{grid-column:1}#panel{border-left:0;border-top:1px solid var(--line)}.tag:not(.on){display:none}}
+</style>
+<div id="app">
+<header><h1>Churn ML Pipeline: data to monitoring</h1>
+<div class="key"><span><i style="background:var(--data)"></i>Data</span><span><i style="background:var(--model)"></i>Model</span><span><i style="background:var(--ship)"></i>Ship</span><span><i style="background:var(--ops)"></i>Operate</span><span>Drag to rotate, scroll to zoom, arrow keys to move</span></div></header>
+<div id="stage" aria-label="3D map of the pipeline stages"></div>
+<aside id="panel" aria-live="polite"></aside>
+<nav><button id="all">Overview</button><button id="prev">Previous</button><button id="next">Next</button><button id="play">Play tour</button><span id="dots"></span></nav>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const PHASE={data:["Data",0x2dd4bf],model:["Model",0xa78bfa],ship:["Ship",0xfbbf24],ops:["Operate",0xfb7185]};
+// name, phase, icon, did, why, files, lesson
+const S=[
+["Setup","data","laptop","Installed Python 3.11, Git, Docker Desktop and VS Code, and made a project virtual environment.","Everyone running the project gets the same Python and libraries, kept apart from other projects.",["requirements.txt",".venv/"],"Conda would not run, so we switched to plain Python and venv."],
+["Get data","data","db","Downloaded the public IBM Telco churn dataset (7,043 customers).","A small tabular problem trains on a laptop and is easy to explain: will this customer leave?",["src/get_data.py","data/churn.csv"],"TotalCharges is text in the file and blank for new customers, so it is converted to a number."],
+["Validate","data","gate","Added a Pandera schema that checks the data before training.","Bad data should stop the pipeline, not quietly produce a bad model.",["src/validate.py"],"It reports every problem at once, which makes fixing a bad file quicker."],
+["Version","data","disks","Tracked the dataset with DVC and the code with Git.","You can tell which data a version of the code used, without putting the CSV in Git.",["data/churn.csv.dvc",".dvc/"],"The data is versioned on one PC only. A remote such as S3 is still to be added."],
+["Train and track","model","net","Trained a logistic regression with scikit-learn and logged runs and models in MLflow. ROC AUC 0.84, F1 0.61, accuracy 0.74.","A simple baseline comes first. MLflow lets you compare experiments and load the registered model by name.",["src/train.py","mlflow.db"],"class_weight=\"balanced\" moved accuracy from 0.81 to 0.74 and F1 from 0.60 to 0.61: more churners caught, more false alarms."],
+["Serve API","model","server","Built a FastAPI service with /predict and /health.","Other programs can ask for a prediction over HTTP, and wrong input is rejected with a clear error.",["src/app.py"],"Open /docs to try a request in the browser."],
+["Test and package","ship","box","Wrote pytest tests, exported the model and packaged the API as a Docker image.","Tests catch breakage early. The image runs the same on your PC, in CI and on AWS.",["tests/test_app.py","Dockerfile","src/export_model.py","requirements-api.txt"],"Library versions are pinned in the image so the saved model loads cleanly."],
+["CI/CD","ship","gears","GitHub Actions trains, tests, builds and deploys on each push to main.","Every change goes through the same checks, with no manual deploy steps.",[".github/workflows/ci.yml","infra/deploy.sh"],"New GitHub repositories use ID-based sign-in subjects, so the AWS trust rule had to match that format."],
+["Deploy to AWS","ship","cloud","CloudFormation created ECR, one EC2 server and a deploy role. The API ran there and returned predictions.","The model is usable beyond your PC, and the whole setup can be deleted as one stack to stop charges.",["infra/aws.yml"],"Choosing 'import resources' fails. Create the stack with new resources."],
+["Data drift","ops","radar","The API logs each prediction, and Evidently compares those inputs with the training data.","A model can get worse when customers change. Drift is an early warning, before real outcomes are known.",["src/monitor.py","src/simulate.py","requirements-monitoring.txt"],"Evidently would not import with pandas 3, so it has its own environment."],
+["Service metrics","ops","screen","Added Prometheus metrics and a Grafana dashboard: request rate, latency, errors and average churn probability.","Drift watches the data. This watches whether the service is healthy and fast.",["docker-compose.yml","monitoring/"],"Runs locally. The metrics were tested; confirm the dashboard on your PC with docker compose up."]
+];
+const $=id=>document.getElementById(id), hex=n=>"#"+n.toString(16).padStart(6,"0");
+let cur=-1, timer=null, scene3d=null;
+function panel(){
+  const p=$("panel"); p.scrollTop=0;
+  if(cur<0){p.innerHTML=`<h2>The whole road</h2><p>${S.length} stages, from a CSV file to a monitored service. Pick a stage on the map or press <b>Play tour</b>.</p><h3>The flow</h3><p>${S.map((s,i)=>(i+1)+". "+s[0]).join("<br>")}</p><h3>Not built yet</h3><p>The dashed arc: alerts and automatic retraining when drift appears. Also model approval gates, authentication and HTTPS.</p>`}
+  else{const s=S[cur],ph=PHASE[s[1]];
+    p.innerHTML=`<div id="phase" style="color:${hex(ph[1])}">Stage ${cur+1} of ${S.length} · ${ph[0]}</div><h2>${s[0]}</h2><h3>What we did</h3><p>${s[3]}</p><h3>Why</h3><p>${s[4]}</p><h3>Where it lives</h3><p>${s[5].map(f=>`<code>${f}</code>`).join("")}</p><h3>Worth knowing</h3><p>${s[6]}</p>`}
+  [...$("dots").children].forEach((b,i)=>b.setAttribute("aria-current",i===cur));
+}
+function go(i){cur=i;panel();if(scene3d)scene3d.focus(i)}
+function stop(){clearInterval(timer);timer=null;$("play").textContent="Play tour"}
+const step=d=>{stop();go(cur<0?(d>0?0:S.length-1):(cur+d+S.length)%S.length)};
+S.forEach((s,i)=>{const b=document.createElement("button");b.textContent=i+1;b.title=s[0];b.onclick=()=>{stop();go(i)};$("dots").appendChild(b)});
+$("all").onclick=()=>{stop();go(-1)};$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+$("play").onclick=()=>{if(timer)return stop();go(cur<0||cur===S.length-1?0:cur);$("play").textContent="Pause";timer=setInterval(()=>{if(cur===S.length-1)stop();else go(cur+1)},7000)};
+addEventListener("keydown",e=>{if(e.key==="ArrowRight")step(1);if(e.key==="ArrowLeft")step(-1);if(e.key==="Escape"){stop();go(-1)}});
+
+function build(){
+  const T=THREE, box=$("stage"), R=new T.WebGLRenderer({antialias:true,alpha:true});
+  R.setPixelRatio(Math.min(devicePixelRatio,2));box.appendChild(R.domElement);
+  const scene=new T.Scene(), cam=new T.PerspectiveCamera(42,1,.1,600);
+  scene.add(new T.HemisphereLight(0xffffff,0x223055,.85));
+  const sun=new T.DirectionalLight(0xffffff,.6);sun.position.set(10,25,14);scene.add(sun);
+  const grid=new T.GridHelper(160,64,0x243050,0x18213a);grid.position.y=-.4;scene.add(grid);
+  // two rows joined by a U turn, so the overview fits a normal screen
+  const pos=S.map((s,i)=>i<6?new T.Vector3(-20+i*8,0,-7):new T.Vector3(20-(i-6)*8,0,7));
+  const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.45,metalness:.2});
+  const add=(g,geo,m,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
+  const cube=(w,h,d)=>new T.BoxGeometry(w,h,d), cyl=(r,h,n=28)=>new T.CylinderGeometry(r,r,h,n), ball=r=>new T.SphereGeometry(r,22,16);
+  const spin=[], picks=[];
+  const ICON={
+    laptop(g,m,w){add(g,cube(2.4,.18,1.6),m,0,.1);const l=add(g,cube(2.4,1.5,.12),m,0,.85,-.8);l.rotation.x=-.18;add(l,cube(2.1,1.2,.02),w,0,0,.08)},
+    db(g,m){for(let i=0;i<3;i++)add(g,cyl(1,.55),m,0,.4+i*.7)},
+    gate(g,m,w){const t=add(g,new T.TorusGeometry(1.15,.2,14,40),m,0,1.4);add(g,new T.OctahedronGeometry(.45),w,0,1.4);t.rotation.y=Math.PI/2},
+    disks(g,m,w){for(let i=0;i<4;i++)add(g,cyl(1.1,.2),i===3?w:m,(i%2)*.25-.12,.3+i*.45)},
+    net(g,m,w){const n=new T.Group();n.position.y=1.5;g.add(n);const c=add(n,ball(.45),w);for(let i=0;i<7;i++){const a=i/7*6.283,p=new T.Vector3(Math.cos(a)*1.3,Math.sin(i*2.3)*.8,Math.sin(a)*1.3);add(n,ball(.22),m,p.x,p.y,p.z);n.add(new T.Line(new T.BufferGeometry().setFromPoints([c.position,p]),new T.LineBasicMaterial({color:0x8893b5})))}spin.push([n,"y",.5])},
+    server(g,m,w){for(let i=0;i<3;i++){add(g,cube(2,.55,1.3),m,0,.35+i*.65);add(g,ball(.09),w,.7,.35+i*.65,.68)}},
+    box(g,m,w){add(g,cube(2.4,1.5,1.4),m,0,.9);for(let i=-4;i<=4;i+=2)add(g,cube(.12,1.3,.06),w,i*.24,.9,.72)},
+    gears(g,m,w){[[-.55,1.2,.85,m,1],[.8,2,.55,w,-1.55]].forEach(([x,y,r,mm,sp])=>{const q=new T.Group();q.position.set(x,y,0);g.add(q);add(q,new T.TorusGeometry(r,.17,10,32),mm);for(let i=0;i<8;i++){const a=i/8*6.283,t=add(q,cube(.28,.28,.3),mm,Math.cos(a)*(r+.2),Math.sin(a)*(r+.2));t.rotation.z=a}add(q,cube(r*1.8,.12,.12),mm);add(q,cube(.12,r*1.8,.12),mm);spin.push([q,"z",sp])})},
+    cloud(g,m){[[0,1.7,.95],[-1,1.4,.65],[1,1.45,.7],[.4,2.1,.6],[-.45,2,.55]].forEach(([x,y,r])=>add(g,ball(r),m,x,y))},
+    radar(g,m,w){add(g,cyl(1.2,.15),m,0,.2);[.45,.85].forEach(r=>{const t=add(g,new T.TorusGeometry(r,.035,8,36),w,0,.32);t.rotation.x=Math.PI/2});const a=new T.Group();a.position.y=.5;g.add(a);add(a,cube(1.15,.07,.07),w,.57);add(g,ball(.2),w,.5,1,-.4);spin.push([a,"y",1.8])},
+    screen(g,m,w){add(g,cube(2.6,1.7,.15),m,0,1.5);add(g,cube(.2,.7,.2),m,0,.35);[.4,.9,.6,1.2].forEach((h,i)=>add(g,cube(.32,h,.08),w,-.75+i*.5,.85+h/2,.12))}
+  };
+  const tags=S.map((s,i)=>{
+    const c=PHASE[s[1]][1], g=new T.Group();g.position.copy(pos[i]);scene.add(g);
+    add(g,cyl(2,.35,6),mat(0x1d2744),0,-.2);
+    const rim=add(g,new T.TorusGeometry(2,.07,8,6),new T.MeshBasicMaterial({color:c}),0,0);rim.rotation.x=Math.PI/2;
+    ICON[s[2]](g,mat(c),mat(0xf1f4ff));
+    g.traverse(o=>{if(o.isMesh){o.userData.i=i;picks.push(o)}});
+    const t=document.createElement("button");t.className="tag";t.textContent=(i+1)+". "+s[0];t.onclick=()=>{stop();go(i)};box.appendChild(t);return t});
+  const lift=new T.Vector3(0,.15,0);
+  const pts=pos.map(p=>p.clone().add(lift));pts.splice(6,0,new T.Vector3(24.5,.15,0));
+  const path=new T.CatmullRomCurve3(pts);
+  scene.add(new T.Mesh(new T.TubeGeometry(path,240,.09,8,false),new T.MeshBasicMaterial({color:0x4b5a87})));
+  const dots=[...Array(18)].map(()=>add(scene,ball(.2),new T.MeshBasicMaterial({color:0xffffff})));
+  const back=new T.QuadraticBezierCurve3(new T.Vector3(-12,1,7),new T.Vector3(-30,9,2),new T.Vector3(-14,1,-7));
+  const arc=new T.Line(new T.BufferGeometry().setFromPoints(back.getPoints(60)),new T.LineDashedMaterial({color:0xfb7185,dashSize:.6,gapSize:.45}));
+  arc.computeLineDistances();scene.add(arc);
+  const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const aim=new T.Vector3(), look=new T.Vector3(); let yaw=0,pitch=.72,zoom=1,first=true;
+  const dist=()=>{const a=cam.aspect;return(cur<0?Math.max(48,72/a):Math.max(17,13/a))*zoom};
+  function focus(i){if(i<0)aim.set(0,0,0);else aim.copy(pos[i]).add(new T.Vector3(0,1.2,0));zoom=1;yaw=0;pitch=i<0?.82:.48;tags.forEach((t,j)=>t.classList.toggle("on",j===i))}
+  function size(){const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  new ResizeObserver(size).observe(box);size();
+  let down=null,moved=0;
+  box.addEventListener("pointerdown",e=>{if(e.target.tagName!=="CANVAS")return;down=[e.clientX,e.clientY];moved=0;box.setPointerCapture(e.pointerId)});
+  box.addEventListener("pointermove",e=>{if(!down)return;const dx=e.clientX-down[0],dy=e.clientY-down[1];down=[e.clientX,e.clientY];moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.006;pitch=Math.min(1.45,Math.max(.12,pitch+dy*.005))});
+  box.addEventListener("pointerup",e=>{if(down&&moved<6){const r=box.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);const h=ray.intersectObjects(picks)[0];if(h){stop();go(h.object.userData.i)}}down=null});
+  box.addEventListener("pointercancel",()=>down=null);
+  box.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.min(2.2,Math.max(.5,zoom*(1+e.deltaY*.001)))},{passive:false});
+  const clock=new T.Clock(), v=new T.Vector3(); let t=0;
+  (function frame(){
+    const dt=Math.min(clock.getDelta(),.05);if(!calm)t+=dt;
+    const k=first||calm?1:1-Math.pow(.015,dt);first=false;
+    look.lerp(aim,k);
+    const d=dist(), want=v.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(d).add(look);
+    cam.position.lerp(want,k);cam.lookAt(look);
+    if(!calm)spin.forEach(([o,ax,s])=>o.rotation[ax]+=s*dt);
+    dots.forEach((o,i)=>o.position.copy(path.getPointAt((t*.03+i/dots.length)%1)));
+    R.render(scene,cam);
+    tags.forEach((el,i)=>{v.copy(pos[i]);v.y+=3.3;v.project(cam);el.style.display=v.z<1?"":"none";el.style.left=(v.x+1)/2*box.clientWidth+"px";el.style.top=(1-v.y)/2*box.clientHeight+"px"});
+    requestAnimationFrame(frame);
+  })();
+  return{focus};
+}
+try{scene3d=build()}catch(e){$("stage").innerHTML='<p style="padding:18px">The 3D map could not start in this browser. Use the numbered buttons below to read each stage.</p>'}
+go(-1);
+</script>
+</body>
+</html>

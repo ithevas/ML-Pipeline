@@ -1,12 +1,14 @@
 """Serve churn predictions from the model in the MLflow registry."""
 import json
 import os
+import time
 from pathlib import Path
 from typing import Literal
 
 import mlflow
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from prometheus_client import Histogram, make_asgi_app
 from pydantic import BaseModel, Field
 
 mlflow.set_tracking_uri("sqlite:///mlflow.db")
@@ -46,7 +48,23 @@ class Customer(BaseModel):
 
 LOG_PATH = Path("logs/predictions.jsonl")
 
+REQUEST_SECONDS = Histogram("churn_request_seconds", "Request time", ["path", "status"])
+PROBABILITY = Histogram(
+    "churn_probability", "Predicted churn probability", buckets=[i / 10 for i in range(1, 11)]
+)
+
 app = FastAPI(title="Churn API")
+app.mount("/metrics", make_asgi_app())
+
+
+@app.middleware("http")
+async def record_request(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    path = request.url.path
+    if path in ("/predict", "/health", "/predictions"):  # fixed list keeps labels small
+        REQUEST_SECONDS.labels(path, response.status_code).observe(time.perf_counter() - start)
+    return response
 
 
 @app.get("/health")
@@ -58,6 +76,7 @@ def health():
 def predict(customer: Customer):
     row = pd.DataFrame([customer.model_dump()])
     probability = float(model.predict_proba(row)[0, 1])
+    PROBABILITY.observe(probability)
     result = {"churn_probability": round(probability, 3), "will_churn": probability >= 0.5}
     LOG_PATH.parent.mkdir(exist_ok=True)
     with LOG_PATH.open("a") as log:

@@ -17,6 +17,11 @@ def temporary_log(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "LOG_PATH", tmp_path / "predictions.jsonl")
 
 
+def test_metrics_are_exposed():
+    client.post("/predict", json={})
+    assert "churn_request_seconds_count" in client.get("/metrics/").text
+
+
 def test_predictions_are_logged():
     client.post("/predict", json={})
     assert len(client.get("/predictions").json()) == 1

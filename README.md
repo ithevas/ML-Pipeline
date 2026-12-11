@@ -92,6 +92,18 @@ start reports\drift.html
 
 For a deployed server, add `--url http://SERVER-IP:8000` to both Python commands.
 
+## Traffic and latency monitoring
+
+Prometheus collects metrics from `/metrics` and Grafana charts them. This stack runs locally.
+
+```powershell
+.venv\Scripts\python src/export_model.py
+docker compose up --build -d
+.venv\Scripts\python src/simulate.py
+```
+
+Open http://localhost:3000 (first login `admin` / `admin`), then **Dashboards > Churn API**. Stop with `docker compose down`.
+
 ## Deploy to AWS
 
 1. Push to GitHub and copy the output of the **Show AWS sign-in subject** step.
@@ -105,5 +117,4 @@ The security group allows port 8000 from one IP address only, because the API ha
 
 - Drift checks are run by hand and send no alerts.
 - The model is retrained in CI; there is no approval gate on its metrics.
-- Add Prometheus and Grafana for traffic and latency.
 - Add authentication and HTTPS before any public use.
