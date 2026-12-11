@@ -38,10 +38,20 @@ git add .
 git commit -m "Track data with DVC"
 ```
 
+## Run the API
+
+Train at least once first, then run from the project folder (Git Bash):
+
+```bash
+.venv/Scripts/python -m uvicorn app:app --app-dir src --reload
+```
+
+Open http://localhost:8000/docs to try `/predict`.
+
 ## Stages
 - [x] Get data, train, track with MLflow
 - [x] Data validation and versioning
-- [ ] FastAPI service
+- [x] FastAPI service
 - [ ] Docker image and tests
 - [ ] CI/CD and deploy to AWS
 - [ ] Monitoring

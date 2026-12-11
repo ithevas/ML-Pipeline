@@ -3,3 +3,5 @@ scikit-learn
 mlflow
 pandera[pandas]
 dvc
+fastapi
+uvicorn
